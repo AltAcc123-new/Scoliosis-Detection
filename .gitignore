@@ -1,0 +1,41 @@
+# Virtual environments
+.venv/
+venv/
+env/
+backend/.venv/
+backend/venv/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Trained ML model files
+*.keras
+*.h5
+*.hdf5
+*.pb
+*.tflite
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.savedmodel
+backend/models/*
+!backend/models/.gitkeep
+
+# Environment & IDE
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
