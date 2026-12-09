@@ -41,6 +41,18 @@ function BrandMark() {
   )
 }
 
+function StatusPill({ label, dotClass, title }) {
+  return (
+    <div
+      title={title}
+      className="flex items-center gap-2 rounded border border-[#27272A] bg-[#111113] px-2.5 py-1"
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+      <span className="text-xs font-medium text-[#A1A1AA]">{label}</span>
+    </div>
+  )
+}
+
 export default function Header({ health }) {
   let statusLabel = 'Checking models'
   let dotClass = 'bg-[#A1A1AA]'
@@ -58,9 +70,24 @@ export default function Header({ health }) {
     }
   }
 
+  let hardwareLabel = 'Checking hardware'
+  let hardwareDot = 'bg-[#A1A1AA]'
+  let hardwareTitle = 'Checking Arduino connection'
+  if (health) {
+    if (health.arduino_connected) {
+      hardwareLabel = 'Arduino connected'
+      hardwareDot = 'bg-[#5EEAD4]'
+      hardwareTitle = `Connected on ${health.arduino_port || 'serial'}`
+    } else {
+      hardwareLabel = 'Arduino offline'
+      hardwareDot = 'bg-[#A1A1AA]'
+      hardwareTitle = health.arduino_detail || 'Arduino is not connected. Analysis still runs.'
+    }
+  }
+
   return (
     <header className="sticky top-0 z-20 border-b border-[#27272A] bg-[#09090B]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-3.5">
         <div className="flex items-center gap-3">
           <BrandMark />
           <div className="flex items-baseline gap-2.5">
@@ -73,11 +100,9 @@ export default function Header({ health }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 border border-[#27272A] bg-[#111113] px-2.5 py-1 rounded">
-          <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
-          <span className="text-xs font-medium text-[#A1A1AA]">
-            {statusLabel}
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <StatusPill label={statusLabel} dotClass={dotClass} />
+          <StatusPill label={hardwareLabel} dotClass={hardwareDot} title={hardwareTitle} />
         </div>
       </div>
     </header>

@@ -15,22 +15,30 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    checkHealth()
-      .then((data) => {
-        if (active) setHealth(data)
-      })
-      .catch(() => {
-        if (active) {
-          setHealth({
-            status: 'degraded',
-            mock_mode: false,
-            models_loaded: false,
-            inference_available: false,
-          })
-        }
-      })
+
+    const loadHealth = () => {
+      checkHealth()
+        .then((data) => {
+          if (active) setHealth(data)
+        })
+        .catch(() => {
+          if (active) {
+            setHealth({
+              status: 'degraded',
+              mock_mode: false,
+              models_loaded: false,
+              inference_available: false,
+              arduino_connected: false,
+            })
+          }
+        })
+    }
+
+    loadHealth()
+    const timer = window.setInterval(loadHealth, 5000)
     return () => {
       active = false
+      window.clearInterval(timer)
     }
   }, [])
 

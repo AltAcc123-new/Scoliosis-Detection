@@ -35,6 +35,7 @@ Scoliosis-Detection/
 │   │   ├── schemas/
 │   │   │   └── prediction.py
 │   │   └── services/
+│   │       ├── arduino.py
 │   │       └── inference.py
 │   ├── models/
 │   │   ├── scoliosis_classifier_retrained_v2.keras
@@ -44,6 +45,8 @@ Scoliosis-Detection/
 │   │   └── test_api.py
 │   ├── pyproject.toml
 │   └── requirements.txt
+├── hardware/
+│   └── scoliosis_indicator.ino
 ├── .gitignore
 └── README.md
 ```
@@ -65,6 +68,7 @@ Two MobileNetV2 models saved with Keras `3.13.2` are loaded once during FastAPI 
 
 - **Python** `3.11+` (verified on Python `3.14.0` with TensorFlow `2.22.0` and Keras `3.13.2`)
 - **Node.js** `18+` and **npm**
+- **Optional:** Arduino Uno on `COM3` at `9600` baud, with `hardware/scoliosis_indicator.ino` already uploaded. The built-in LED is pin 13. The app starts and analyzes radiographs normally when the board is absent.
 
 ## Windows Startup Instructions
 
@@ -79,7 +83,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Verify model status and health at `http://127.0.0.1:8000/health`.
+Verify model and Arduino status at `http://127.0.0.1:8000/health`.
+
+The header shows **Arduino connected** or **Arduino offline**. Offline is expected when nothing is plugged in; analysis does not depend on the board.
+
+Optional environment variables (defaults shown):
+
+```powershell
+$env:ARDUINO_PORT = "COM3"
+$env:ARDUINO_BAUDRATE = "9600"
+$env:ARDUINO_BOOT_DELAY = "2.0"   # seconds to wait after the Uno resets on serial open
+```
 
 ### 2. Start the Frontend (React + Vite)
 
@@ -97,7 +111,7 @@ Open the application at `http://127.0.0.1:5173`.
 
 ## API Endpoints
 
-- `GET /health` — Reports `status` (`ok` or `degraded`), `mock_mode`, `classifier_loaded`, `cobb_model_loaded`, `models_loaded`, `inference_available`, and `detail`.
+- `GET /health` — Reports `status` (`ok` or `degraded`), `mock_mode`, `classifier_loaded`, `cobb_model_loaded`, `models_loaded`, `inference_available`, `detail`, `arduino_connected`, `arduino_port`, and `arduino_detail`. A missing Arduino does not change `status`; model readiness does.
 - `POST /predict` — Accepts a frontal spinal X-ray via `multipart/form-data` (`file`), validates image extension/MIME/size/content, runs both models independently, and returns:
 
 ```json
@@ -112,7 +126,20 @@ Open the application at `http://127.0.0.1:5173`.
 }
 ```
 
-*(Optional testing flag: set `SCOLIOSIS_MOCK_MODE=true` to run deterministic mock responses; default is `false`.)*
+*(Optional testing flag: set `SCOLIOSIS_MOCK_MODE=true` to run deterministic mock responses; default is `false`. Mock predictions never send the LED-on byte.)*
+
+## Arduino Indicator
+
+`backend/app/services/arduino.py` owns the serial connection. FastAPI's lifespan opens it on startup, sends `0` when the port is available, and sends `0` again before closing on shutdown. After a real (non-mock) prediction, the API sends `1` when the classifier label is `Scoliosis` and `0` when it is `Normal`. Failed analysis also sends `0` when the port is open.
+
+The service uses a lock around open, probe, write, and close. If a write fails, it closes the port and tries once to reconnect. The next health check also attempts to reconnect, so unplugging and plugging the board back in does not require a server restart. Serial errors are logged and do not fail the HTTP request.
+
+Firmware matching that protocol is in `hardware/scoliosis_indicator.ino`.
+
+```text
+'1' -> built-in LED ON
+'0' -> built-in LED OFF
+```
 
 ## Running Tests & Production Build
 
@@ -121,6 +148,8 @@ Backend tests (from `backend/`):
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+Tests set `ARDUINO_PORT` to an unavailable name, so they do not open a connected board.
 
 Frontend production build (from `frontend/`):
 

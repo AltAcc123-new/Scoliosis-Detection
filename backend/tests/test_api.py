@@ -45,15 +45,17 @@ def test_health_endpoint_reports_loaded_models(live_client: TestClient) -> None:
     response = live_client.get("/health")
     assert response.status_code == 200
     payload = response.json()
-    assert payload == {
-        "status": "ok",
-        "mock_mode": False,
-        "models_loaded": True,
-        "classifier_loaded": True,
-        "cobb_model_loaded": True,
-        "inference_available": True,
-        "detail": None,
-    }
+    assert payload["status"] == "ok"
+    assert payload["mock_mode"] is False
+    assert payload["models_loaded"] is True
+    assert payload["classifier_loaded"] is True
+    assert payload["cobb_model_loaded"] is True
+    assert payload["inference_available"] is True
+    assert payload["detail"] is None
+    assert payload["arduino_connected"] is False
+    assert payload["arduino_port"] == "COM_UNAVAILABLE_TEST"
+    assert isinstance(payload["arduino_detail"], str)
+    assert payload["arduino_detail"]
 
 
 def test_predict_valid_png_real_inference(live_client: TestClient) -> None:

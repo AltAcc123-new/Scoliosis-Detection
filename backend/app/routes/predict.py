@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from PIL import Image, UnidentifiedImageError
 
 from app.schemas.prediction import PredictionResponse
+from app.services.arduino import ArduinoService, get_arduino_service
 from app.services.inference import (
     InferenceOutputError,
     InferenceService,
@@ -79,32 +80,40 @@ def _validate_image_bytes(contents: bytes) -> None:
 async def predict_scoliosis(
     file: UploadFile = File(...),
     inference_service: InferenceService = Depends(get_inference_service),
+    arduino_service: ArduinoService = Depends(get_arduino_service),
 ) -> PredictionResponse:
-    _validate_file_metadata(file)
-
-    contents = await file.read(MAX_FILE_SIZE_BYTES + 1)
-    if len(contents) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail="File exceeds the 15 MB maximum upload size.",
-        )
-
-    _validate_image_bytes(contents)
-
     try:
-        return inference_service.predict(contents)
-    except ModelNotReadyError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
-    except InferenceOutputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(exc),
-        ) from exc
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
+        _validate_file_metadata(file)
+
+        contents = await file.read(MAX_FILE_SIZE_BYTES + 1)
+        if len(contents) > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail="File exceeds the 15 MB maximum upload size.",
+            )
+
+        _validate_image_bytes(contents)
+
+        try:
+            result = inference_service.predict(contents)
+        except ModelNotReadyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(exc),
+            ) from exc
+        except InferenceOutputError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(exc),
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+    except HTTPException:
+        arduino_service.signal_analysis_failed()
+        raise
+
+    arduino_service.signal_classification(result.classification, mock=result.mock)
+    return result

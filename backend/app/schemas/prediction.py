@@ -17,6 +17,9 @@ class HealthResponse(BaseModel):
     cobb_model_loaded: bool
     inference_available: bool
     detail: str | None = None
+    arduino_connected: bool = False
+    arduino_port: str = "COM3"
+    arduino_detail: str | None = None
 
 
 class PredictionResponse(BaseModel):

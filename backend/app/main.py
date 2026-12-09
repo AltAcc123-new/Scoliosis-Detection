@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes import health_router, predict_router
+from app.services.arduino import get_arduino_service
 from app.services.inference import get_inference_service
 
 
@@ -18,9 +19,14 @@ def _get_cors_origins() -> list[str]:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    arduino_service = get_arduino_service()
     inference_service = get_inference_service()
-    inference_service.load_models()
-    yield
+    try:
+        arduino_service.connect()
+        inference_service.load_models()
+        yield
+    finally:
+        arduino_service.shutdown()
 
 
 def create_app() -> FastAPI:
